@@ -1,0 +1,1 @@
+ Ich habe vor meine Fernbedienung von meiner Duschtoilette zu reverse engineeren. Es hat ein funkmodul as01 ml01s v4 0  an einem rtb2004 logic analizer angeschlossen (spi). Das rtb2004 hat die Ip 192.168.0.132 und nutzt die logic analizer channels 0 - 5. Code muss professionell und gut dokumentiert sein.

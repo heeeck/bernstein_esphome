@@ -1,0 +1,16 @@
+[project]
+name = "toilet-re"
+version = "0.1.0"
+description = "Reverse engineering of a shower-toilet nRF24L01 remote via an R&S RTB2004 logic analyzer"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+
+[project.scripts]
+toilet-re = "toilet_re.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["toilet_re"]

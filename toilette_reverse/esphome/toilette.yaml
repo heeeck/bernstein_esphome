@@ -1,0 +1,148 @@
+# ESPHome replacement for the shower-toilet remote control.
+#
+# Hardware: ESP32-WROOM-32D dev board + AS01-ML01S (nRF24L01+) on VSPI.
+# Protocol: ../docs/PROTOCOL.md
+#
+#   AS01-ML01S  ESP32
+#   VCC         3V3 (10 uF directly at the module)
+#   GND         GND
+#   SCK         GPIO18
+#   MOSI        GPIO23
+#   MISO        GPIO19
+#   CSN         GPIO5
+#   CE          GPIO4
+#   IRQ         GPIO16
+#
+# Build/flash:  ../.venv/bin/esphome run toilette.yaml
+
+esphome:
+  name: toilette
+  friendly_name: Toilette
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+  actions:
+    # Raw frame for experiments: 30 function parameter sum ff 2d
+    - action: send_raw
+      variables:
+        function: int
+        parameter: int
+      then:
+        - toilet_remote.send_frame:
+            function: !lambda return function;
+            parameter: !lambda return parameter;
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: Toilette Fallback
+    password: !secret fallback_password
+
+captive_portal:
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+spi:
+  clk_pin: GPIO18
+  mosi_pin: GPIO23
+  miso_pin: GPIO19
+
+toilet_remote:
+  id: toilette_remote
+  cs_pin: GPIO5
+  ce_pin: GPIO4
+  irq_pin: GPIO16
+  # Lower to 200kHz when sniffing the SPI bus with the RTB2004 (8 MSa/s).
+  data_rate: 1MHz
+
+button:
+  - platform: toilet_remote
+    type: stop
+    name: Stop
+    icon: mdi:stop
+  - platform: toilet_remote
+    type: po_dusche
+    name: Po-Dusche
+    icon: mdi:shower-head
+  - platform: toilet_remote
+    type: lady_dusche
+    name: Ladydusche
+    icon: mdi:shower-head
+  - platform: toilet_remote
+    type: foehn
+    name: Föhn
+    icon: mdi:hair-dryer
+  - platform: toilet_remote
+    type: person_1
+    name: Person 1
+    icon: mdi:account
+  - platform: toilet_remote
+    type: person_2
+    name: Person 2
+    icon: mdi:account
+
+number:
+  - platform: toilet_remote
+    type: po_water_temp
+    name: Po-Dusche Wassertemperatur
+    icon: mdi:thermometer-water
+  - platform: toilet_remote
+    type: po_skalierung
+    name: Po-Dusche Skalierung
+  - platform: toilet_remote
+    type: po_position
+    name: Po-Dusche Position
+    icon: mdi:arrow-left-right
+  - platform: toilet_remote
+    type: lady_water_temp
+    name: Ladydusche Wassertemperatur
+    icon: mdi:thermometer-water
+  - platform: toilet_remote
+    type: lady_skalierung
+    name: Ladydusche Skalierung
+  - platform: toilet_remote
+    type: lady_position
+    name: Ladydusche Position
+    icon: mdi:arrow-left-right
+  - platform: toilet_remote
+    type: foehn_skalierung
+    name: Föhn Skalierung
+  - platform: toilet_remote
+    type: fan_temp
+    name: Föhntemperatur
+    icon: mdi:thermometer
+  - platform: toilet_remote
+    type: seat_temp
+    name: Sitztemperatur
+    icon: mdi:thermometer
+
+select:
+  - platform: toilet_remote
+    type: staerke
+    name: Stärke
+    icon: mdi:gauge
+  - platform: toilet_remote
+    type: licht
+    name: Licht
+    icon: mdi:lightbulb
+
+switch:
+  - platform: toilet_remote
+    name: Absaugung
+    icon: mdi:fan
