@@ -94,7 +94,8 @@ class ToiletRemote : public Component,
    */
   void set_setting(Setting setting, uint8_t value, bool transmit);
 
-  void set_staerke(uint8_t level) { this->send_frame(FUNC_STAERKE, level); }
+  /// Shower mode: 0 = normal, 1 = pulsing, 2 = massage, 3 = oscillating.
+  void set_modus(uint8_t mode) { this->send_frame(FUNC_MODUS, mode); }
   /// 0 = off, 1 = on, 2 = night light (hypothesis).
   void set_licht(uint8_t mode) { this->send_frame(FUNC_LICHT, mode); }
   void set_absaugung(bool on) { this->send_frame(FUNC_ABSAUGUNG, on ? 1 : 0); }
@@ -105,7 +106,7 @@ class ToiletRemote : public Component,
   static constexpr uint8_t FUNC_LADY_DUSCHE = 0x02;   ///< low nibble, high nibble = water temperature
   static constexpr uint8_t FUNC_FOEHN = 0x04;
   static constexpr uint8_t FUNC_SET_VALUE = 0x06;     ///< low nibble, high nibble = setting index T
-  static constexpr uint8_t FUNC_STAERKE = 0x15;
+  static constexpr uint8_t FUNC_MODUS = 0x15;
   static constexpr uint8_t FUNC_PERSON = 0x1A;  ///< only decoded (receiver); not sent by this component
   static constexpr uint8_t FUNC_ABSAUGUNG = 0x4A;
   static constexpr uint8_t FUNC_LICHT = 0x5A;

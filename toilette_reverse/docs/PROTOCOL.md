@@ -74,7 +74,7 @@ sends `ff 2d`.
 | Po-Dusche   | `X1 YZ` | see 3.1 |
 | Ladydusche  | `X2 YZ` | see 3.1 |
 | Föhn        | `04 YZ` | Y = Föhn Skalierung, Z = fan temperature, see 3.2 |
-| Stärke      | `15 0N` | level chosen by repeated presses: the first press after any other button sends 1, consecutive presses cycle 1 → 2 → 3 → 0 → 1 … |
+| Modus       | `15 0N` | shower mode: 0 = normal, 1 = pulsing, 2 = massage, 3 = oscillating (confirmed by the user). Every shower starts in normal; the first press after any other button sends 1, consecutive presses cycle 1 → 2 → 3 → 0 → 1 … Called "Stärke" in the 2026-12-07 capture labels. |
 | Toggle      | `T6 VV` | cycles water temp (`16`) → fan temp (`06`) → seat temp (`26`), VV = current value; plus/minus then adjust the selected temperature *(RX)* |
 | plus/minus  | `T6 VV` | sets the selected setting (context, Toggle, Position, Skalierung) to absolute value VV, always in steps of 1 |
 | Position    | `36 VV` | selects setting 3 (nozzle position) and sends its value; plus/minus then send `36 VV`; on-air value = displayed position − 1 (0..4, display 1..5, clamped *(RX)*); appears as Z in the shower frames |
@@ -108,8 +108,8 @@ Position), confirmed *(RX)*: Ladydusche minus `16 04`, Position minus `36 03`
   | minus ×3  | `16 04`, `16 03`, `16 02` | 4, 3, 2 |
   | Po-Dusche | `21 22` | 2 ✓ |
 
-* **Y = Skalierung value** (setting 4). Not Stärke (Po-Dusche `01 22` →
-  Stärke `15 01` → Po-Dusche `01 22`, Y stays 2). After Skalierung was
+* **Y = Skalierung value** (setting 4), the shower's intensity. Not the
+  Modus (Po-Dusche `01 22` → Modus `15 01` → Po-Dusche `01 22`, Y stays 2). After Skalierung was
   adjusted with plus/minus (`captures/seq20261207_201616_*`) the next
   Po-Dusche sent `41 42` (`captures/y_check_20261207_202009_01.npz`): Y moved
   from 2 to 4, while nothing else that could affect Y was pressed. The last
@@ -213,9 +213,8 @@ Value ranges: temperatures 0..5, Skalierung 0..4, Position 0..4 (display
 ## 4a. Open questions
 
 * Licht `02` = night light: check in the dark.
-* Stärke: what level 0 means (off or strongest), and whether the toilet
-  resets the level on a program start (the remote always restarts at 1).
-* What Skalierung physically controls.
+* Skalierung is most likely the shower's intensity (water pressure); not
+  verified on the toilet.
 * Whether the reserved `RF_SETUP` data-rate combination really runs at
   250 kbps: switch the ESP's *Empfänger Datenrate* select and see which
   setting still receives the remote.
@@ -271,10 +270,10 @@ is listed here.
 | Föhntemperatur (+/-, Toggle) | `30 06 04 0a ff 2d` | 4 |
 | Föhntemperatur (+/-, Toggle) | `30 06 05 0b ff 2d` | 5 |
 | Sitztemperatur (+/-, Toggle) | `30 26 03 29 ff 2d` | 3 (other values by pattern) |
-| Stärke | `30 15 01 16 ff 2d` | level 1 |
-| Stärke | `30 15 02 17 ff 2d` | level 2 |
-| Stärke | `30 15 03 18 ff 2d` | level 3 |
-| Stärke | `30 15 00 15 ff 2d` | level 0 |
+| Modus | `30 15 01 16 ff 2d` | pulsing |
+| Modus | `30 15 02 17 ff 2d` | massage |
+| Modus | `30 15 03 18 ff 2d` | oscillating |
+| Modus | `30 15 00 15 ff 2d` | normal |
 | Position / plus/minus | `30 36 00 36 ff 2d` | setting 3 = 0 (display 1) |
 | Position / plus/minus | `30 36 01 37 ff 2d` | setting 3 = 1 (display 2) |
 | Position / plus/minus | `30 36 02 38 ff 2d` | setting 3 = 2 (display 3) |

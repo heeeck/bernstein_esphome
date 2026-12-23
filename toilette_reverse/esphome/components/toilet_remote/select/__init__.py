@@ -1,6 +1,6 @@
-"""Selects: Stärke (level 0..3), Licht (Aus/An/Nachtlicht) and the receiver's data rate.
+"""Selects: shower Modus, Licht (Aus/An/Nachtlicht) and the receiver's data rate.
 
-The remote cycles Stärke and Licht on repeated presses; here they are set
+The remote cycles Modus and Licht on repeated presses; here they are set
 directly. Both are optimistic (the toilet never answers).
 
 ``rx_data_rate`` changes RF_SETUP of the receiver (``receive: true``) to find
@@ -21,7 +21,8 @@ SelectType = toilet_remote_ns.enum("SelectType", is_class=True)
 
 #: type -> (C++ type, option labels, on-air value of the first option)
 TYPES = {
-    "staerke": (SelectType.STAERKE, ["0", "1", "2", "3"], 0),
+    # Shower mode; the toilet starts every shower in Normal (0)
+    "modus": (SelectType.MODUS, ["Normal", "Pulsierend", "Massage", "Oszillierend"], 0),
     # 0 = off, 1 = on, 2 = night light (hypothesis, docs/PROTOCOL.md)
     "licht": (SelectType.LICHT, ["Aus", "An", "Nachtlicht"], 0),
     # Options in the order of RX_RF_SETUP in toilet_remote_select.h

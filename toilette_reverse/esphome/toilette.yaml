@@ -130,9 +130,9 @@ number:
 
 select:
   - platform: toilet_remote
-    type: staerke
-    name: Stärke
-    icon: mdi:gauge
+    type: modus
+    name: Modus
+    icon: mdi:shower-head
   - platform: toilet_remote
     type: licht
     name: Licht

@@ -65,7 +65,7 @@ def print_session(session: nrf24.Session, verbose: bool) -> None:
 #: Buttons of the remote, in the order used by the guided session.
 #: Labels are ASCII so they can be used in file names.
 REMOTE_BUTTONS = (
-    "po_dusche", "lady_dusche", "stop", "foehn", "staerke", "minus", "plus",
+    "po_dusche", "lady_dusche", "stop", "foehn", "modus", "minus", "plus",
     "skalierung", "position", "toggle", "licht", "absaugung", "person1", "person2",
 )
 

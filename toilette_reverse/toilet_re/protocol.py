@@ -72,7 +72,7 @@ class Function(IntEnum):
     PO_DUSCHE = 0x01  #: low nibble; high nibble = water temperature (X)
     LADY_DUSCHE = 0x02  #: low nibble; high nibble = water temperature (X)
     FOEHN = 0x04
-    STAERKE = 0x15
+    MODUS = 0x15  #: shower mode
     SET_FAN_TEMP = 0x06  #: setting 0, fan (Föhn) temperature 0..5
     SET_WATER_TEMP = 0x16  #: setting 1, water temperature 0..5
     SET_SEAT_TEMP = 0x26  #: setting 2, seat temperature 0..5
@@ -188,11 +188,16 @@ def seat_temperature(value: int) -> bytes:
     return set_value(2, value)
 
 
-def staerke(level: int) -> bytes:
-    """Stärke level 0..3 (the remote cycles 1 → 2 → 3 → 0)."""
-    if level not in range(4):
-        raise ValueError("level must be 0..3")
-    return build_frame(Function.STAERKE, level)
+#: Shower modes (confirmed by the user). Every shower starts in normal; the
+#: remote's mode button then cycles 1 → 2 → 3 → 0.
+MODUS_NAMES = {0: "normal", 1: "pulsing", 2: "massage", 3: "oscillating"}
+
+
+def modus(mode: int) -> bytes:
+    """Shower mode: 0 = normal, 1 = pulsing, 2 = massage, 3 = oscillating."""
+    if mode not in MODUS_NAMES:
+        raise ValueError("mode must be 0..3")
+    return build_frame(Function.MODUS, mode)
 
 
 def position(value: int = 0) -> bytes:
@@ -267,7 +272,7 @@ KNOWN_CODES: tuple[KnownCode, ...] = (
     *(KnownCode("Wassertemperatur (+/-, Toggle)", water_temperature(v), f"{v}") for v in VALUE_RANGE),
     *(KnownCode("Föhntemperatur (+/-, Toggle)", fan_temperature(v), f"{v}") for v in VALUE_RANGE),
     KnownCode("Sitztemperatur (+/-, Toggle)", seat_temperature(3), "3 (other values by pattern)"),
-    *(KnownCode("Stärke", staerke(n), f"level {n}") for n in (1, 2, 3, 0)),
+    *(KnownCode("Modus", modus(n), MODUS_NAMES[n]) for n in (1, 2, 3, 0)),
     *(KnownCode("Position / plus/minus", position(v), f"setting 3 = {v} (display {v + 1})")
       for v in POSITION_RANGE),
     *(KnownCode("Skalierung / plus/minus", skalierung(v), f"setting 4 = {v}") for v in range(5)),
@@ -286,7 +291,7 @@ KNOWN_CODES: tuple[KnownCode, ...] = (
 #: Function codes that are matched as a whole byte.
 _EXACT_FUNCTIONS: dict[int, str] = {
     Function.STOP: "stop",
-    Function.STAERKE: "staerke",
+    Function.MODUS: "modus",
     Function.SET_FAN_TEMP: "fan_temp",
     Function.SET_WATER_TEMP: "water_temp",
     Function.SET_SEAT_TEMP: "seat_temp",

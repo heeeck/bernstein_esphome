@@ -28,7 +28,7 @@ class FrameBuilderTest(unittest.TestCase):
             p.set_value(1, 5): "30 16 05 1b ff 2d",
             p.set_value(0, 0): "30 06 00 06 ff 2d",
             p.set_value(2, 3): "30 26 03 29 ff 2d",
-            p.staerke(3): "30 15 03 18 ff 2d",
+            p.modus(3): "30 15 03 18 ff 2d",
             p.position(): "30 36 00 36 ff 2d",
             p.skalierung(): "30 46 02 48 ff 2d",
             p.person(2): "30 1a 01 1b ff 2d",

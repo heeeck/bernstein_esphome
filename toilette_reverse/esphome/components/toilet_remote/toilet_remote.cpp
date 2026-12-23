@@ -370,8 +370,12 @@ std::string ToiletRemote::describe_command_(const uint8_t *p) {
   switch (func) {
     case FUNC_STOP:
       return "Stop";
-    case FUNC_STAERKE:
-      snprintf(buf, sizeof(buf), "Stärke %u", param);
+    case FUNC_MODUS:
+      if (param <= 3) {
+        static const char *const MODES[] = {"Modus Normal", "Modus Pulsierend", "Modus Massage", "Modus Oszillierend"};
+        return MODES[param];
+      }
+      snprintf(buf, sizeof(buf), "Modus %u", param);
       return buf;
     case FUNC_PERSON:
       snprintf(buf, sizeof(buf), "Person %u", param + 1);

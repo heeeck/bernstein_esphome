@@ -94,7 +94,7 @@ remote's state model (the link is open loop):
 | Buttons Po-Dusche / Ladydusche / Föhn | start frame with the stored settings (`X1 YZ`, `X2 YZ`, `04 YZ`) |
 | Button Stop | `00 00` |
 | Numbers Wassertemperatur (0..5), Dusche Skalierung (0..4), Dusche Position (1..5) — shared by both showers; Föhn Skalierung (0..4), Föhntemperatur (0..5), Sitztemperatur (0..5) | stored (restored after reboot); sent as `T6 VV` at once if the setting belongs to the running program or is a temperature, like plus/minus |
-| Selects Stärke (0..3), Licht (Aus / An / Nachtlicht) | `15 0N`, `5a 00/01/02` |
+| Selects Modus (Normal / Pulsierend / Massage / Oszillierend), Licht (Aus / An / Nachtlicht) | `15 00..03`, `5a 00/01/02` |
 | Switch Absaugung | `4a 01/00` |
 | HA action `esphome.toilette_send_raw(function, parameter)` | any frame, for experiments |
 | Text sensors Fernbedienung Frame / Befehl (diagnostic) | last frame received from the original remote (`receive: true`) |
