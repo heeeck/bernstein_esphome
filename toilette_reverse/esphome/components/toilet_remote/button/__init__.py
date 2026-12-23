@@ -1,4 +1,4 @@
-"""Buttons: start/stop programs and select the person profile."""
+"""Buttons: start and stop programs."""
 
 import esphome.codegen as cg
 from esphome.components import button
@@ -16,8 +16,6 @@ COMMANDS = {
     "po_dusche": Command.PO_DUSCHE,
     "lady_dusche": Command.LADY_DUSCHE,
     "foehn": Command.FOEHN,
-    "person_1": Command.PERSON_1,
-    "person_2": Command.PERSON_2,
 }
 
 CONFIG_SCHEMA = button.button_schema(ToiletRemoteButton).extend(TOILET_REMOTE_CHILD_SCHEMA).extend(

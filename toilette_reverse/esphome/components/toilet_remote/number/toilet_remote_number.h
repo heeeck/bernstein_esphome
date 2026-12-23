@@ -41,7 +41,7 @@ class ToiletRemoteNumber : public number::Number, public Component, public Paren
 
   uint8_t to_air_(float value) const { return static_cast<uint8_t>(value) - this->offset_; }
 
-  Setting setting_{Setting::PO_WATER_TEMP};
+  Setting setting_{Setting::WATER_TEMP};
   uint8_t offset_{0};
   float initial_value_{0};
   bool restore_value_{true};

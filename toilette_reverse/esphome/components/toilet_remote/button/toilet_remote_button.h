@@ -5,7 +5,7 @@
 
 namespace esphome::toilet_remote {
 
-/// Button that executes one Command (program start/stop, person profile).
+/// Button that executes one Command (program start/stop).
 class ToiletRemoteButton : public button::Button, public Parented<ToiletRemote> {
  public:
   void set_command(Command command) { this->command_ = command; }

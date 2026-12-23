@@ -13,8 +13,9 @@
  *   - 6-byte payload  30 FUNC PARAM SUM ff 2d,  SUM = (FUNC + PARAM) & 0xFF
  *
  * The link is open loop (the toilet never ACKs), so this component keeps the
- * same state the remote keeps: per-program settings (water temperature,
- * Skalierung, Position) and the last started program, which decides whether
+ * same state the remote keeps: per-program settings (Skalierung, Position),
+ * global settings (water, fan and seat temperature) and the last started
+ * program, which decides whether
  * a changed setting is transmitted immediately (like plus/minus) or only
  * stored for the next program start.
  */
@@ -33,12 +34,11 @@ namespace esphome::toilet_remote {
 enum class Program : uint8_t { NONE, PO, LADY, FOEHN };
 
 /// One-shot commands (buttons).
-enum class Command : uint8_t { STOP, PO_DUSCHE, LADY_DUSCHE, FOEHN, PERSON_1, PERSON_2 };
+enum class Command : uint8_t { STOP, PO_DUSCHE, LADY_DUSCHE, FOEHN };
 
 /// Stored settings. Values are kept as sent on air (Position: displayed value - 1).
 enum class Setting : uint8_t {
-  PO_WATER_TEMP,
-  LADY_WATER_TEMP,
+  WATER_TEMP,
   PO_SKALIERUNG,
   LADY_SKALIERUNG,
   FOEHN_SKALIERUNG,
@@ -65,12 +65,12 @@ class ToiletRemote : public Component,
   /// Transmit one application frame `30 func param sum ff 2d`. Returns false if the radio did not respond.
   bool send_frame(uint8_t function, uint8_t parameter);
 
-  /// Execute a button: start/stop a program or select a person profile.
+  /// Execute a button: start or stop a program.
   void press(Command command);
 
   /**
    * Store a setting (on-air value). If @p transmit is set and the setting belongs to the active
-   * program (or to no program at all, like the fan and seat temperature), the corresponding
+   * program (or to no program at all, like the temperatures), the corresponding
    * `T6 VV` frame is sent, exactly like plus/minus on the remote.
    */
   void set_setting(Setting setting, uint8_t value, bool transmit);
@@ -86,7 +86,6 @@ class ToiletRemote : public Component,
   static constexpr uint8_t FUNC_FOEHN = 0x04;
   static constexpr uint8_t FUNC_SET_VALUE = 0x06;     ///< low nibble, high nibble = setting index T
   static constexpr uint8_t FUNC_STAERKE = 0x15;
-  static constexpr uint8_t FUNC_PERSON = 0x1A;
   static constexpr uint8_t FUNC_ABSAUGUNG = 0x4A;
   static constexpr uint8_t FUNC_LICHT = 0x5A;
   /// Low nibble of the Föhn parameter; 3 in every capture, meaning unknown.
@@ -109,7 +108,7 @@ class ToiletRemote : public Component,
   uint8_t repeat_{1};
   Program active_program_{Program::NONE};
   /// On-air values, indexed by Setting. Defaults until the number entities restore their values.
-  std::array<uint8_t, static_cast<size_t>(Setting::COUNT)> settings_{0, 0, 2, 2, 2, 2, 2, 3, 3};
+  std::array<uint8_t, static_cast<size_t>(Setting::COUNT)> settings_{0, 2, 2, 2, 2, 2, 3, 3};
 };
 
 /// `toilet_remote.send_frame` automation action, mainly for experiments with unknown codes.

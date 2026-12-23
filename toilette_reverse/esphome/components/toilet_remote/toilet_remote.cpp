@@ -69,8 +69,7 @@ struct SettingInfo {
 
 /// Indexed by Setting (docs/PROTOCOL.md section 3.3).
 static constexpr SettingInfo SETTING_INFO[] = {
-    {1, Program::PO},     // PO_WATER_TEMP
-    {1, Program::LADY},   // LADY_WATER_TEMP
+    {1, Program::NONE},   // WATER_TEMP (global, shared by both showers)
     {4, Program::PO},     // PO_SKALIERUNG
     {4, Program::LADY},   // LADY_SKALIERUNG
     {4, Program::FOEHN},  // FOEHN_SKALIERUNG
@@ -141,12 +140,12 @@ void ToiletRemote::press(Command command) {
       break;
     case Command::PO_DUSCHE:
       // X1 YZ: X = water temperature, Y = Skalierung, Z = Position
-      this->send_frame((this->get_(Setting::PO_WATER_TEMP) << 4) | FUNC_PO_DUSCHE,
+      this->send_frame((this->get_(Setting::WATER_TEMP) << 4) | FUNC_PO_DUSCHE,
                        (this->get_(Setting::PO_SKALIERUNG) << 4) | this->get_(Setting::PO_POSITION));
       this->active_program_ = Program::PO;
       break;
     case Command::LADY_DUSCHE:
-      this->send_frame((this->get_(Setting::LADY_WATER_TEMP) << 4) | FUNC_LADY_DUSCHE,
+      this->send_frame((this->get_(Setting::WATER_TEMP) << 4) | FUNC_LADY_DUSCHE,
                        (this->get_(Setting::LADY_SKALIERUNG) << 4) | this->get_(Setting::LADY_POSITION));
       this->active_program_ = Program::LADY;
       break;
@@ -154,12 +153,6 @@ void ToiletRemote::press(Command command) {
       // 04 YZ: Y = Föhn Skalierung, Z = 3
       this->send_frame(FUNC_FOEHN, (this->get_(Setting::FOEHN_SKALIERUNG) << 4) | FOEHN_Z);
       this->active_program_ = Program::FOEHN;
-      break;
-    case Command::PERSON_1:
-      this->send_frame(FUNC_PERSON, 0x00);
-      break;
-    case Command::PERSON_2:
-      this->send_frame(FUNC_PERSON, 0x01);
       break;
   }
 }

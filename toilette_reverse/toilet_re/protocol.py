@@ -54,7 +54,10 @@ INIT_SEQUENCE: tuple[tuple[int, bytes], ...] = (
 
 HEADER = 0x30
 TRAILER = b"\xff\x2d"
-VALUE_RANGE = range(0, 6)  #: plus/minus values are clamped to 0..5
+VALUE_RANGE = range(0, 6)  #: plus/minus values are clamped to 0..5, step 1
+#: Limited to the values seen in captures; the real maximum is unknown.
+SKALIERUNG_RANGE = range(0, 5)
+POSITION_RANGE = range(0, 4)  #: on-air value, displayed as 1..4
 
 
 class Function(IntEnum):
@@ -92,9 +95,9 @@ def _nibble(name: str, value: int) -> int:
     return value
 
 
-def _value(value: int) -> int:
-    if value not in VALUE_RANGE:
-        raise ValueError(f"value must be in 0..5, got {value}")
+def _value(value: int, allowed: range = VALUE_RANGE, name: str = "value") -> int:
+    if value not in allowed:
+        raise ValueError(f"{name} must be in {allowed.start}..{allowed.stop - 1}, got {value}")
     return value
 
 
@@ -113,16 +116,18 @@ def shower(function: Function, water_temp: int, skalierung: int = 2, position: i
     The frame carries the complete setup: ``FUNC = X1/X2``, ``PARAM = YZ``.
 
     Args:
-        water_temp: water temperature 0..5 (X, setting 1).
-        skalierung: Skalierung value (Y, setting 4).
-        position: nozzle position as sent on air (Z, setting 3). The remote
-            displays this value + 1, i.e. displayed position 1 is sent as 0.
+        water_temp: water temperature 0..5 (X, setting 1), shared by both
+            showers.
+        skalierung: Skalierung value 0..4 (Y, setting 4), per shower.
+        position: nozzle position as sent on air, 0..3 (Z, setting 3), per
+            shower. The remote displays this value + 1, i.e. displayed
+            position 1 is sent as 0.
     """
     if function not in (Function.PO_DUSCHE, Function.LADY_DUSCHE):
         raise ValueError("function must be PO_DUSCHE or LADY_DUSCHE")
-    func = (_value(water_temp) << 4) | function
-    return build_frame(func, (_nibble("skalierung", skalierung) << 4)
-                       | _nibble("position", position))
+    func = (_value(water_temp, name="water_temp") << 4) | function
+    return build_frame(func, (_value(skalierung, SKALIERUNG_RANGE, "skalierung") << 4)
+                       | _value(position, POSITION_RANGE, "position"))
 
 
 def po_dusche(water_temp: int, skalierung: int = 2, position: int = 2) -> bytes:
@@ -143,22 +148,24 @@ def foehn(skalierung: int = 2, z: int = 3) -> bytes:
             3 after the fan temperature was set to 0) and not a Position
             (Föhn has none); not investigated further - always send 3.
     """
-    return build_frame(Function.FOEHN, (_nibble("skalierung", skalierung) << 4) | _nibble("z", z))
+    return build_frame(Function.FOEHN,
+                       (_value(skalierung, SKALIERUNG_RANGE, "skalierung") << 4) | _nibble("z", z))
 
 
 def set_value(setting: int, value: int) -> bytes:
     """plus/minus/Toggle/Position/Skalierung: set ``setting`` to ``value``.
 
-    Settings are stored per program (Po, Lady, Föhn) by the remote; the
-    selector buttons send the value of the last started program.
     Settings: 0 = fan temperature, 1 = water temperature, 2 = seat
-    temperature (cycled by Toggle in the order 1 → 0 → 2), 3 = Position,
-    4 = Skalierung. plus/minus adjust the selected one (values 0..5;
-    for Position the on-air value is the displayed value - 1).
+    temperature (global; cycled by Toggle in the order 1 → 0 → 2),
+    3 = Position, 4 = Skalierung (stored per program by the remote; the
+    selector buttons send the value of the last started program).
+    plus/minus adjust the selected one in steps of 1 (temperatures 0..5,
+    Skalierung 0..4, Position 0..3 = displayed value - 1).
     """
+    allowed = {3: POSITION_RANGE, 4: SKALIERUNG_RANGE}.get(setting, VALUE_RANGE)
     if setting not in range(5):
         raise ValueError("setting must be 0..4")
-    return build_frame((setting << 4) | 0x06, _value(value))
+    return build_frame((setting << 4) | 0x06, _value(value, allowed))
 
 
 def fan_temperature(value: int) -> bytes:
@@ -194,7 +201,7 @@ def position(value: int = 0) -> bytes:
 def skalierung(value: int = 2) -> bytes:
     """Skalierung button: selects setting 4 and sends its current value.
 
-    plus/minus afterwards send the same code with the new value (0..5).
+    plus/minus afterwards send the same code with the new value (0..4).
     """
     return set_value(4, value)
 

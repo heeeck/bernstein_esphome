@@ -53,6 +53,15 @@ wifi:
 
 captive_portal:
 
+esp32_ble_tracker:
+  scan_parameters:
+    interval: 1100ms
+    window: 1100ms
+    active: true
+
+bluetooth_proxy:
+  active: true
+
 external_components:
   - source:
       type: local
@@ -65,7 +74,10 @@ spi:
 
 toilet_remote:
   id: toilette_remote
-  cs_pin: GPIO5
+  # GPIO5 is a strapping pin; CSN idles high, which is the required boot level.
+  cs_pin:
+    number: GPIO5
+    ignore_strapping_warning: true
   ce_pin: GPIO4
   irq_pin: GPIO16
   # Lower to 200kHz when sniffing the SPI bus with the RTB2004 (8 MSa/s).
@@ -88,19 +100,11 @@ button:
     type: foehn
     name: Föhn
     icon: mdi:hair-dryer
-  - platform: toilet_remote
-    type: person_1
-    name: Person 1
-    icon: mdi:account
-  - platform: toilet_remote
-    type: person_2
-    name: Person 2
-    icon: mdi:account
 
 number:
   - platform: toilet_remote
-    type: po_water_temp
-    name: Po-Dusche Wassertemperatur
+    type: water_temp
+    name: Wassertemperatur
     icon: mdi:thermometer-water
   - platform: toilet_remote
     type: po_skalierung
@@ -109,10 +113,6 @@ number:
     type: po_position
     name: Po-Dusche Position
     icon: mdi:arrow-left-right
-  - platform: toilet_remote
-    type: lady_water_temp
-    name: Ladydusche Wassertemperatur
-    icon: mdi:thermometer-water
   - platform: toilet_remote
     type: lady_skalierung
     name: Ladydusche Skalierung

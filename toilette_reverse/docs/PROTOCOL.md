@@ -67,11 +67,11 @@ The checksum holds for every frame captured so far.
 | Föhn        | `04 YZ` | Y = Föhn Skalierung, Z = 3 so far |
 | Stärke      | `15 0N` | level chosen by repeated presses: the first press after any other button sends 1, consecutive presses cycle 1 → 2 → 3 → 0 → 1 … |
 | Toggle      | `T6 VV` | cycles water temp (`16`) → fan temp (`06`) → seat temp (`26`), VV = current value |
-| plus/minus  | `T6 VV` | sets the selected setting (context, Toggle, Position, Skalierung) to absolute value VV |
-| Position    | `36 VV` | selects setting 3 (nozzle position) and sends its value; plus/minus then send `36 VV`; on-air value = displayed position − 1; appears as Z in the shower frames |
-| Skalierung  | `46 VV` | selects setting 4 and sends its value; plus/minus then send `46 VV` (0..5); value appears as Y in the shower frames |
-| Person1     | `1a 00` | |
-| Person2     | `1a 01` | |
+| plus/minus  | `T6 VV` | sets the selected setting (context, Toggle, Position, Skalierung) to absolute value VV, always in steps of 1 |
+| Position    | `36 VV` | selects setting 3 (nozzle position) and sends its value; plus/minus then send `36 VV`; on-air value = displayed position − 1 (0..3, display 1..4); appears as Z in the shower frames |
+| Skalierung  | `46 VV` | selects setting 4 and sends its value; plus/minus then send `46 VV` (0..4); value appears as Y in the shower frames |
+| Person1     | `1a 00` | user profile; not implemented in the ESP (handled in software instead) |
+| Person2     | `1a 01` | user profile; not implemented in the ESP |
 | Absaugung   | `4a 0N` | N toggles 1/0 (on/off) |
 | Licht       | `5a 0M` | M = light mode, cycles 1 → 2 → 3 → 1 |
 
@@ -80,9 +80,11 @@ The checksum holds for every frame captured so far.
 The low nibble of FUNC selects the shower (1 = Po, 2 = Lady).
 
 * **X = water temperature** (setting T1, adjusted with plus/minus), range **0..5**,
-  clamped at both ends. Each shower keeps its **own** value: Po-Dusche was
-  at 2 while Ladydusche started at 0 (`02 22`, then plus → `16 01`).
-  plus/minus always send `16 VV`, regardless of the active shower.
+  clamped at both ends. The water temperature is **one global value shared
+  by both showers** (confirmed by the user 2026-12-23): Po and Lady both sent
+  X=3 at 19:27, Toggle in the Föhn context reported `16 03`, and Po-Dusche
+  started with X=0 at 20:04 right after the Ladydusche sequence had ended at
+  `16 00`. plus/minus always send `16 VV`, regardless of the active shower.
   Confirmed by the cross-check capture `captures/gegentest_*`:
 
   | Press | Frame | Setting T1 |
@@ -98,16 +100,18 @@ The low nibble of FUNC selects the shower (1 = Po, 2 = Lady).
   adjusted with plus/minus (`captures/seq20261207_201616_*`) the next
   Po-Dusche sent `41 42` (`captures/y_check_20261207_202009_01.npz`): Y moved
   from 2 to 4, while nothing else that could affect Y was pressed. The last
-  *recorded* Skalierung value was 3 — one unrecorded plus press is assumed.
+  *recorded* Skalierung value was 3 — an unrecorded plus press (see the note
+  on missed presses below).
 * **Stop does not reset X** (`captures/seq20261207_200831_*`: Po-Dusche
   `01 22` → plus `16 02` → plus `16 04` → Stop → Po-Dusche `41 22`).
-* X was 0 at 20:04 although Po-Dusche was left at 2 at 19:52. *Hypothesis:*
-  X is simply the last plus/minus value sent (any setting) — the Föhn
-  sequence before had ended at `06 00`. Only Ladydusche at 19:56 (`02 22`)
-  does not fit yet.
-* In the Stop test, plus advanced in steps of 2 (0 → 2 → 4); everywhere
-  else in steps of 1. Possibly missed presses — to be clarified.
-* **Z = Position** (setting 3, `36 VV`), confirmed by
+* **plus/minus always step by 1** (confirmed by the user). Larger jumps in
+  the captures (Po-Dusche plus 2 → 4 at 19:45 and 0 → 2 → 4 at 20:08,
+  Skalierung 3 → 4 → 3 at 20:15–20:16, Position 3 → 0 and water temperature
+  4 → 0 around 20:27) are presses the scope missed: it is armed once per
+  expected press, so any press while it is downloading goes unrecorded.
+  Ladydusche at 19:56 (`02 22` although Po had been left at 2 at 19:52) is
+  explained the same way.
+* **Z = Position** (setting 3, `36 VV`, 0..3), confirmed by
   `captures/seq20261207_202931_*`: Position `36 02` → minus → `36 01`,
   `36 00`, `36 00` (clamped) → Po-Dusche `01 40` (Z = 0). The value on air is
   the **displayed position − 1**: the remote's lowest position "1" is sent
@@ -147,10 +151,10 @@ All Föhn captures so far are `30 04 23 27 ff 2d`:
 
 Toggle, plus/minus, Position (`36`) and Skalierung (`46`) all use function
 codes with low nibble 6; the high nibble T selects one of several settings,
-PARAM carries its absolute value (0..5). plus/minus adjust the default
-setting of the active program (showers: T1, Föhn: T0); Toggle cycles which
-setting plus/minus act on (order T1 → T0 → T2). Values are stored per
-program (Po, Lady, Föhn each have their own Skalierung etc.).
+PARAM carries its absolute value. plus/minus adjust the default setting of
+the active program (showers: T1, Föhn: T0) in steps of 1; Toggle cycles which
+setting plus/minus act on (order T1 → T0 → T2). The temperatures T0..T2 are
+global; Position and Skalierung are stored per program.
 
 Settings (Toggle cycles 0..2 in the order T1 → T0 → T2; the meaning of
 T0..T2 was confirmed by the user, the mapping follows from which setting
@@ -161,23 +165,36 @@ plus/minus adjust in the Föhn and shower contexts):
 | T0 | `06 VV` | **fan (Föhn) temperature** 0..5 | — (Föhn frame is constant) |
 | T1 | `16 VV` | **water temperature** 0..5 | shower frames, X |
 | T2 | `26 VV` | **seat temperature** 0..5 | — (only set directly) |
-| T3 | `36 VV` | **Position** (on air = display − 1) | shower frames, Z |
-| T4 | `46 VV` | **Skalierung** | shower frames, Y |
+| T3 | `36 VV` | **Position** 0..3 (on air = display − 1), per program | shower frames, Z |
+| T4 | `46 VV` | **Skalierung** 0..4, per program | shower frames, Y |
 
-## 4. Settings are stored per program
+## 4. Which settings are stored per program
 
-Confirmed: the remote keeps Skalierung, temperatures etc. separately for
-Po-Dusche, Ladydusche and Föhn. A selector button (Skalierung, Position,
-Toggle) sends the value belonging to the last started program, plus/minus
+The remote keeps **Skalierung and Position** separately for Po-Dusche,
+Ladydusche and Föhn (Föhn has no Position). A selector button (Skalierung,
+Position) sends the value belonging to the last started program, plus/minus
 change that program's value, and the program's start frame carries it:
 
 * Föhn → Skalierung sent `46 02` while Po-Dusche's Skalierung was 4.
-* Ladydusche started with water temperature 0 while Po-Dusche was at 2.
+
+The **temperatures** (water, fan, seat) are global: a single water
+temperature is used by both showers (section 3.1).
+
+Value ranges: temperatures 0..5 (clamped, seen at both ends). Skalierung and
+Position are limited to the values seen in captures, 0..4 and 0..3 (display
+1..4); whether the remote allows more is unknown and deliberately not used.
 
 ## 4a. Open questions
 
-* Maximum of Position and Skalierung (observed up to 3 and 4).
-* The water temperature dropped from 4 to 0 between 20:20 and 20:27 without recorded minus presses — unexplained.
+* Föhn Z: always 3 so far. It might be the fan temperature, reset to 3 by
+  the remote on every Föhn start (plus right after Föhn sent `06 04`). A
+  Föhn → plus → Föhn capture would tell; until then Z = 3 is sent.
+* Stärke: what level 0 means (off or strongest), and whether the toilet
+  resets the level on a program start (the remote always restarts at 1).
+* What Skalierung physically controls.
+* Toggle followed by plus/minus has never been captured; that plus/minus
+  then adjust the toggled setting is inferred. Seat temperature was only
+  seen at 3.
 * Whether the reserved `RF_SETUP` data-rate combination really runs at
   250 kbps (verify with an SDR or a second nRF24 receiver).
 * Why the toilet never ACKs (possibly ACKs disabled on the receiver side).
