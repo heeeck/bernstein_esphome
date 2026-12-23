@@ -82,7 +82,7 @@ sends `ff 2d`.
 | Person1     | `1a 00` | user profile; not implemented in the ESP (handled in software instead) |
 | Person2     | `1a 01` | user profile; not implemented in the ESP |
 | Absaugung   | `4a 0N` | N toggles 1/0 (on/off) |
-| Licht       | `5a 0M` | M = light mode: 0 = off, 1 = on, 2 = night light (*hypothesis*), see 3.4 |
+| Licht       | `5a 0M` | M = light mode: 0 = off, 1 = on, 2 = night light, see 3.4 |
 
 ### 3.1 Shower frames `X1 YZ` / `X2 YZ`
 
@@ -108,7 +108,8 @@ Position), confirmed *(RX)*: Ladydusche minus `16 04`, Position minus `36 03`
   | minus ×3  | `16 04`, `16 03`, `16 02` | 4, 3, 2 |
   | Po-Dusche | `21 22` | 2 ✓ |
 
-* **Y = Skalierung value** (setting 4), the shower's intensity. Not the
+* **Y = Skalierung value** (setting 4), the shower's **intensity**
+  (confirmed by the user). Not the
   Modus (Po-Dusche `01 22` → Modus `15 01` → Po-Dusche `01 22`, Y stays 2). After Skalierung was
   adjusted with plus/minus (`captures/seq20261207_201616_*`) the next
   Po-Dusche sent `41 42` (`captures/y_check_20261207_202009_01.npz`): Y moved
@@ -188,9 +189,9 @@ Observed on the toilet (2026-12-23):
 | second remote | `5a 02` | turned off |
 | second remote | `5a 00` | stayed off |
 
-The toilet's light has three modes (off, on, night light). So 0 = off,
-1 = on, and 2 is most likely the night light, which is hard to see in
-daylight (*hypothesis*, check in the dark). The second remote cycles
+The toilet's light has three modes: **0 = off, 1 = on, 2 = night light**
+(confirmed by the user). The night light is hard to see in daylight, which
+is why `02` looked like "off" or "stayed on" above. The second remote cycles
 0 → 1 → 2; the sniffed remote cycled 1 → 2 → 3, and the meaning of 3 is
 unclear.
 
@@ -212,9 +213,6 @@ Value ranges: temperatures 0..5, Skalierung 0..4, Position 0..4 (display
 
 ## 4a. Open questions
 
-* Licht `02` = night light: check in the dark.
-* Skalierung is most likely the shower's intensity (water pressure); not
-  verified on the toilet.
 * Whether the reserved `RF_SETUP` data-rate combination really runs at
   250 kbps: switch the ESP's *Empfänger Datenrate* select and see which
   setting still receives the remote.
@@ -290,7 +288,7 @@ is listed here.
 | Absaugung | `30 4a 00 4a ff 2d` | off |
 | Licht | `30 5a 00 5a ff 2d` | off |
 | Licht | `30 5a 01 5b ff 2d` | on |
-| Licht | `30 5a 02 5c ff 2d` | night light (hypothesis) |
+| Licht | `30 5a 02 5c ff 2d` | night light |
 | Licht | `30 5a 03 5d ff 2d` | sent by the sniffed remote |
 
 Payloads are shown with the sniffed remote's ID `ff 2d`; other remotes send their own ID (section 2).

@@ -383,7 +383,7 @@ std::string ToiletRemote::describe_command_(const uint8_t *p) {
     case FUNC_ABSAUGUNG:
       return param ? "Absaugung on" : "Absaugung off";
     case FUNC_LICHT:
-      // 0 = off, 1 = on, 2 = night light (hypothesis); the sniffed remote also sent 3
+      // 0 = off, 1 = on, 2 = night light; the sniffed remote also sent 3
       if (param <= 2) {
         static const char *const MODES[] = {"Licht aus", "Licht an", "Licht Nachtlicht"};
         return MODES[param];

@@ -96,7 +96,7 @@ class ToiletRemote : public Component,
 
   /// Shower mode: 0 = normal, 1 = pulsing, 2 = massage, 3 = oscillating.
   void set_modus(uint8_t mode) { this->send_frame(FUNC_MODUS, mode); }
-  /// 0 = off, 1 = on, 2 = night light (hypothesis).
+  /// 0 = off, 1 = on, 2 = night light.
   void set_licht(uint8_t mode) { this->send_frame(FUNC_LICHT, mode); }
   void set_absaugung(bool on) { this->send_frame(FUNC_ABSAUGUNG, on ? 1 : 0); }
 

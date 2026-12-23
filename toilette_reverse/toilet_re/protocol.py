@@ -126,7 +126,7 @@ def shower(function: Function, water_temp: int, skalierung: int = 2, position: i
 
     Args:
         water_temp: water temperature 0..5 (X, setting 1).
-        skalierung: Skalierung value 0..4 (Y, setting 4).
+        skalierung: Skalierung (intensity) 0..4 (Y, setting 4).
         position: nozzle position as sent on air, 0..4 (Z, setting 3). The
             remote displays this value + 1, i.e. displayed position 1 is
             sent as 0.
@@ -232,11 +232,11 @@ def absaugung(on: bool) -> bytes:
 
 #: Light modes as observed on the toilet. The second remote cycles 0 → 1 → 2,
 #: the sniffed one sent 1 → 2 → 3; with 3 the light stayed on.
-LICHT_MODES = {0: "off", 1: "on", 2: "night light (hypothesis)", 3: "sent by the sniffed remote"}
+LICHT_MODES = {0: "off", 1: "on", 2: "night light", 3: "sent by the sniffed remote"}
 
 
 def licht(mode: int) -> bytes:
-    """Light mode: 0 = off, 1 = on, 2 = night light (*hypothesis*), 3 = see LICHT_MODES."""
+    """Light mode: 0 = off, 1 = on, 2 = night light, 3 = see LICHT_MODES."""
     if mode not in LICHT_MODES:
         raise ValueError("mode must be 0..3")
     return build_frame(Function.LICHT, mode)

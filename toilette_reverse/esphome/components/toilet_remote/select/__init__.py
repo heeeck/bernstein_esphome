@@ -23,7 +23,7 @@ SelectType = toilet_remote_ns.enum("SelectType", is_class=True)
 TYPES = {
     # Shower mode; the toilet starts every shower in Normal (0)
     "modus": (SelectType.MODUS, ["Normal", "Pulsierend", "Massage", "Oszillierend"], 0),
-    # 0 = off, 1 = on, 2 = night light (hypothesis, docs/PROTOCOL.md)
+    # 0 = off, 1 = on, 2 = night light (docs/PROTOCOL.md)
     "licht": (SelectType.LICHT, ["Aus", "An", "Nachtlicht"], 0),
     # Options in the order of RX_RF_SETUP in toilet_remote_select.h
     "rx_data_rate": (SelectType.RX_DATA_RATE, ["Remote (0x2E)", "250 kbps", "1 Mbps", "2 Mbps"], 0),
