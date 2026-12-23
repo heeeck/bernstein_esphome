@@ -80,6 +80,8 @@ toilet_remote:
     ignore_strapping_warning: true
   ce_pin: GPIO4
   irq_pin: GPIO16
+  # Listen between transmissions and log every frame of the original remote.
+  receive: true
   # Lower to 200kHz when sniffing the SPI bus with the RTB2004 (8 MSa/s).
   data_rate: 1MHz
 
@@ -106,19 +108,13 @@ number:
     type: water_temp
     name: Wassertemperatur
     icon: mdi:thermometer-water
+  # Po- and Ladydusche share water temperature, Skalierung and Position.
   - platform: toilet_remote
-    type: po_skalierung
-    name: Po-Dusche Skalierung
+    type: shower_skalierung
+    name: Dusche Skalierung
   - platform: toilet_remote
-    type: po_position
-    name: Po-Dusche Position
-    icon: mdi:arrow-left-right
-  - platform: toilet_remote
-    type: lady_skalierung
-    name: Ladydusche Skalierung
-  - platform: toilet_remote
-    type: lady_position
-    name: Ladydusche Position
+    type: shower_position
+    name: Dusche Position
     icon: mdi:arrow-left-right
   - platform: toilet_remote
     type: foehn_skalierung
@@ -141,8 +137,26 @@ select:
     type: licht
     name: Licht
     icon: mdi:lightbulb
+  # Receiver data rate, for testing which rate the remote's RF_SETUP 0x2E really uses.
+  - platform: toilet_remote
+    type: rx_data_rate
+    name: Empfänger Datenrate
+    icon: mdi:radio-tower
+    entity_category: config
 
 switch:
   - platform: toilet_remote
     name: Absaugung
     icon: mdi:fan
+
+text_sensor:
+  - platform: toilet_remote
+    type: frame
+    name: Fernbedienung Frame
+    icon: mdi:remote
+    entity_category: diagnostic
+  - platform: toilet_remote
+    type: command
+    name: Fernbedienung Befehl
+    icon: mdi:remote
+    entity_category: diagnostic

@@ -7,8 +7,9 @@ Protocol: see docs/PROTOCOL.md in the repository root. Example::
       cs_pin: GPIO5
       ce_pin: GPIO4
       irq_pin: GPIO16   # optional, STATUS is polled otherwise
+      receive: true     # optional, log frames of the original remote
 
-The entity platforms (button, number, select, switch) bind to this hub.
+The entity platforms (button, number, select, switch, text_sensor) bind to this hub.
 """
 
 from esphome import automation, pins
@@ -23,6 +24,7 @@ MULTI_CONF = False
 
 CONF_CE_PIN = "ce_pin"
 CONF_IRQ_PIN = "irq_pin"
+CONF_RECEIVE = "receive"
 CONF_TOILET_REMOTE_ID = "toilet_remote_id"
 CONF_FUNCTION = "function"
 CONF_PARAMETER = "parameter"
@@ -42,6 +44,7 @@ CONFIG_SCHEMA = (
             cv.Required(CONF_CE_PIN): pins.gpio_output_pin_schema,
             cv.Optional(CONF_IRQ_PIN): pins.gpio_input_pin_schema,
             cv.Optional(CONF_REPEAT, default=1): cv.int_range(min=1, max=10),
+            cv.Optional(CONF_RECEIVE, default=False): cv.boolean,
         }
     )
     .extend(cv.COMPONENT_SCHEMA)
@@ -62,6 +65,7 @@ async def to_code(config):
     if CONF_IRQ_PIN in config:
         cg.add(var.set_irq_pin(await cg.gpio_pin_expression(config[CONF_IRQ_PIN])))
     cg.add(var.set_repeat(config[CONF_REPEAT]))
+    cg.add(var.set_receive(config[CONF_RECEIVE]))
 
 
 @automation.register_action(

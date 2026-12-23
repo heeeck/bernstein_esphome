@@ -1,4 +1,4 @@
-"""Numbers: stored settings (global temperatures, Skalierung and Position per program).
+"""Numbers: stored settings (shared shower settings, Föhn settings, seat temperature).
 
 Values are shown as on the remote's display. Position is displayed 1-based
 but sent 0-based (display 1 = on-air 0), see docs/PROTOCOL.md section 3.1.
@@ -17,13 +17,12 @@ ToiletRemoteNumber = toilet_remote_ns.class_("ToiletRemoteNumber", number.Number
 
 #: type -> (C++ setting, display min, display max, default, display offset)
 SETTINGS = {
-    # Skalierung and Position are limited to the values seen in captures (on air 0..4 and 0..3).
+    # Po- and Ladydusche share water temperature, Skalierung and Position.
+    # Skalierung and Position clamp at 4 on air (Position display 5).
     "water_temp": (Setting.WATER_TEMP, 0, 5, 0, 0),
-    "po_skalierung": (Setting.PO_SKALIERUNG, 0, 4, 2, 0),
-    "lady_skalierung": (Setting.LADY_SKALIERUNG, 0, 4, 2, 0),
+    "shower_skalierung": (Setting.SHOWER_SKALIERUNG, 0, 4, 2, 0),
+    "shower_position": (Setting.SHOWER_POSITION, 1, 5, 3, 1),
     "foehn_skalierung": (Setting.FOEHN_SKALIERUNG, 0, 4, 2, 0),
-    "po_position": (Setting.PO_POSITION, 1, 4, 3, 1),
-    "lady_position": (Setting.LADY_POSITION, 1, 4, 3, 1),
     "fan_temp": (Setting.FAN_TEMP, 0, 5, 3, 0),
     "seat_temp": (Setting.SEAT_TEMP, 0, 5, 3, 0),
 }

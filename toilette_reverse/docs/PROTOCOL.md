@@ -1,8 +1,10 @@
 # Radio protocol of the shower-toilet remote
 
-Status: work in progress (2026-12-07). Everything below is derived from SPI
-captures of the remote's nRF24L01+ module; statements marked *hypothesis*
-still need confirmation.
+Status: work in progress (2026-12-23). Sections 1–3 were first derived from
+SPI captures of the original remote's nRF24L01+ module (2026-12-07). Since
+2026-12-23 a second remote of the same model is observed over the air with
+the ESP's receiver (`receive: true`, section 5); results from that are marked
+*(RX)*. Statements marked *hypothesis* still need confirmation.
 
 ## 1. Radio layer (nRF24L01+ configuration)
 
@@ -39,7 +41,9 @@ Enhanced ShockBurst format with a 9-bit packet control field.
    more (a lone SPI transfer without any transmission).
 
 Consequence: the link is **open loop**. The remote keeps all state itself
-(e.g. the light mode counter) and sends absolute target values.
+(e.g. the light mode counter) and sends absolute target values. The remote
+never switches its radio to RX, so the toilet cannot send anything back to
+it.
 
 ## 2. Application frame
 
@@ -47,8 +51,8 @@ Every press sends exactly one 6-byte payload:
 
 ```
 byte  0     1         2          3          4    5
-      30    FUNC      PARAM      SUM        ff   2d
-      |     |         |          |          `----`-- constant trailer
+      30    FUNC      PARAM      SUM        ID0  ID1
+      |     |         |          |          `----`-- remote ID
       |     |         |          `-- (FUNC + PARAM) & 0xFF
       |     |         `------------- parameter / value
       |     `----------------------- function code
@@ -57,31 +61,40 @@ byte  0     1         2          3          4    5
 
 The checksum holds for every frame captured so far.
 
+**Bytes 4..5 identify the remote** *(RX)*: the sniffed remote sends `ff 2d`,
+the second remote `04 ff`, constant for every button. The toilet does
+**not** check them: it reacts to the second remote and to the ESP, which
+sends `ff 2d`.
+
 ## 3. Function codes
 
 | Button | Frame (FUNC PARAM) | Notes |
 |---|---|---|
-| Stop        | `00 00` | stops a running program (Po-/Ladydusche, Föhn); stored values such as X are kept |
+| Stop        | `00 00` | stops a running program (Po-/Ladydusche, Föhn); stored values such as X are kept; holding the button sends one frame *(RX)* |
 | Po-Dusche   | `X1 YZ` | see 3.1 |
 | Ladydusche  | `X2 YZ` | see 3.1 |
-| Föhn        | `04 YZ` | Y = Föhn Skalierung, Z = 3 so far |
+| Föhn        | `04 YZ` | Y = Föhn Skalierung, Z = fan temperature, see 3.2 |
 | Stärke      | `15 0N` | level chosen by repeated presses: the first press after any other button sends 1, consecutive presses cycle 1 → 2 → 3 → 0 → 1 … |
-| Toggle      | `T6 VV` | cycles water temp (`16`) → fan temp (`06`) → seat temp (`26`), VV = current value |
+| Toggle      | `T6 VV` | cycles water temp (`16`) → fan temp (`06`) → seat temp (`26`), VV = current value; plus/minus then adjust the selected temperature *(RX)* |
 | plus/minus  | `T6 VV` | sets the selected setting (context, Toggle, Position, Skalierung) to absolute value VV, always in steps of 1 |
-| Position    | `36 VV` | selects setting 3 (nozzle position) and sends its value; plus/minus then send `36 VV`; on-air value = displayed position − 1 (0..3, display 1..4); appears as Z in the shower frames |
-| Skalierung  | `46 VV` | selects setting 4 and sends its value; plus/minus then send `46 VV` (0..4); value appears as Y in the shower frames |
+| Position    | `36 VV` | selects setting 3 (nozzle position) and sends its value; plus/minus then send `36 VV`; on-air value = displayed position − 1 (0..4, display 1..5, clamped *(RX)*); appears as Z in the shower frames |
+| Skalierung  | `46 VV` | selects setting 4 and sends its value; plus/minus then send `46 VV` (0..4, clamped *(RX)*); value appears as Y in the shower and Föhn frames |
 | Person1     | `1a 00` | user profile; not implemented in the ESP (handled in software instead) |
 | Person2     | `1a 01` | user profile; not implemented in the ESP |
 | Absaugung   | `4a 0N` | N toggles 1/0 (on/off) |
-| Licht       | `5a 0M` | M = light mode, cycles 1 → 2 → 3 → 1 |
+| Licht       | `5a 0M` | M = light mode: 0 = off, 1 = on, 2 = night light (*hypothesis*), see 3.4 |
 
 ### 3.1 Shower frames `X1 YZ` / `X2 YZ`
 
 The low nibble of FUNC selects the shower (1 = Po, 2 = Lady).
 
+**Both showers share one set of settings** (water temperature, Skalierung,
+Position), confirmed *(RX)*: Ladydusche minus `16 04`, Position minus `36 03`
+→ Po-Dusche started with `41 43` (X = 4, Z = 3); Po-Dusche → Skalierung minus
+`46 03` → Ladydusche started with `42 33` (Y = 3).
+
 * **X = water temperature** (setting T1, adjusted with plus/minus), range **0..5**,
-  clamped at both ends. The water temperature is **one global value shared
-  by both showers** (confirmed by the user 2026-12-23): Po and Lady both sent
+  clamped at both ends. The SPI captures fit as well: Po and Lady both sent
   X=3 at 19:27, Toggle in the Föhn context reported `16 03`, and Po-Dusche
   started with X=0 at 20:04 right after the Ladydusche sequence had ended at
   `16 00`. plus/minus always send `16 VV`, regardless of the active shower.
@@ -111,7 +124,7 @@ The low nibble of FUNC selects the shower (1 = Po, 2 = Lady).
   expected press, so any press while it is downloading goes unrecorded.
   Ladydusche at 19:56 (`02 22` although Po had been left at 2 at 19:52) is
   explained the same way.
-* **Z = Position** (setting 3, `36 VV`, 0..3), confirmed by
+* **Z = Position** (setting 3, `36 VV`, 0..4), confirmed by
   `captures/seq20261207_202931_*`: Position `36 02` → minus → `36 01`,
   `36 00`, `36 00` (clamped) → Po-Dusche `01 40` (Z = 0). The value on air is
   the **displayed position − 1**: the remote's lowest position "1" is sent
@@ -125,27 +138,20 @@ the new absolute value (`16 VV`) while the shower is running.
 
 ### 3.2 Föhn frame `04 YZ`
 
-All Föhn captures so far are `30 04 23 27 ff 2d`:
-
-| Capture | Fan temp before | Po Skalierung | Frame |
-|---|---|---|---|
-| 19:32 (session) | ? | 1 | `04 23` |
-| 19:59 (`seq20261207_195904`) | 5 (Toggle at 19:36) | 2 | `04 23` |
-| 20:35 (`foehn_check_*`) | 0 (set by minus at 20:00) | 4 | `04 23` |
-| 20:38 (`seq20261207_203822`), after Föhn Skalierung → 4 | | 4 | `04 43` |
+Föhn has its own settings: Skalierung (Y) and the fan temperature (Z).
 
 * **Y = Föhn's own Skalierung** — confirmed by `captures/seq20261207_203822_*`:
   Föhn `04 23` → Skalierung `46 02` (Föhn's value, while Po was at 4) →
   plus `46 03`, `46 04` → Föhn `04 43`.
 * **Föhn has no Position**: in the Föhn context Position sends `36 00` and
-  plus/minus leave it at `36 00`; Z stays 3 (`captures/seq20261207_204014_*`).
+  plus/minus leave it at `36 00` (`captures/seq20261207_204014_*`).
   This also explains why Position sent `36 00` six times in the 19:36
   session — the last started program was Föhn.
-* **Z = 3** in all captures, even after the fan temperature had been set to
-  0 — so Z is not the current fan temperature and not a Position. Not
-  investigated further (decision 2026-12-07): **always send Z = 3**. Possibly the remote resets
-  the fan temperature to 3 when Föhn is pressed (plus right after Föhn
-  continued from 3 although Toggle had reported 5 before).
+* **Z = fan temperature** (setting T0) — confirmed *(RX)*: Föhn `04 25` →
+  minus `06 04` → Föhn `04 24`. The SPI captures always showed Z = 3; plus
+  right after Föhn continued from 3 there (`06 04` at 19:59). The fan
+  temperature "set to 0 at 20:00" before the 20:35 capture was apparently
+  changed back by unrecorded presses.
 
 ### 3.3 Settings family `T6 VV`
 
@@ -153,8 +159,8 @@ Toggle, plus/minus, Position (`36`) and Skalierung (`46`) all use function
 codes with low nibble 6; the high nibble T selects one of several settings,
 PARAM carries its absolute value. plus/minus adjust the default setting of
 the active program (showers: T1, Föhn: T0) in steps of 1; Toggle cycles which
-setting plus/minus act on (order T1 → T0 → T2). The temperatures T0..T2 are
-global; Position and Skalierung are stored per program.
+setting plus/minus act on (order T1 → T0 → T2, confirmed *(RX)*). Position and
+Skalierung exist once for the showers and (Skalierung only) once for Föhn.
 
 Settings (Toggle cycles 0..2 in the order T1 → T0 → T2; the meaning of
 T0..T2 was confirmed by the user, the mapping follows from which setting
@@ -162,44 +168,76 @@ plus/minus adjust in the Föhn and shower contexts):
 
 | Setting | Set command | Meaning | Appears in start frame |
 |---|---|---|---|
-| T0 | `06 VV` | **fan (Föhn) temperature** 0..5 | — (Föhn frame is constant) |
+| T0 | `06 VV` | **fan (Föhn) temperature** 0..5 | Föhn frame, Z |
 | T1 | `16 VV` | **water temperature** 0..5 | shower frames, X |
-| T2 | `26 VV` | **seat temperature** 0..5 | — (only set directly) |
-| T3 | `36 VV` | **Position** 0..3 (on air = display − 1), per program | shower frames, Z |
-| T4 | `46 VV` | **Skalierung** 0..4, per program | shower frames, Y |
+| T2 | `26 VV` | **seat temperature** 0..5 (seen 2..5) | — (only set directly) |
+| T3 | `36 VV` | **Position** 0..4 (on air = display − 1), shared by the showers | shower frames, Z |
+| T4 | `46 VV` | **Skalierung** 0..4, one for the showers, one for Föhn | shower frames Y, Föhn frame Y |
 
-## 4. Which settings are stored per program
+### 3.4 Licht `5a 0M`
 
-The remote keeps **Skalierung and Position** separately for Po-Dusche,
-Ladydusche and Föhn (Föhn has no Position). A selector button (Skalierung,
-Position) sends the value belonging to the last started program, plus/minus
-change that program's value, and the program's start frame carries it:
+Observed on the toilet (2026-12-23):
 
-* Föhn → Skalierung sent `46 02` while Po-Dusche's Skalierung was 4.
+| Sender | Frame | Light |
+|---|---|---|
+| ESP | `5a 00` | stayed off (was off) |
+| ESP | `5a 01` | turned on |
+| ESP | `5a 02` | stayed on |
+| ESP | `5a 03` | stayed on |
+| second remote | `5a 01` | stayed on |
+| second remote | `5a 02` | turned off |
+| second remote | `5a 00` | stayed off |
 
-The **temperatures** (water, fan, seat) are global: a single water
-temperature is used by both showers (section 3.1).
+The toilet's light has three modes (off, on, night light). So 0 = off,
+1 = on, and 2 is most likely the night light, which is hard to see in
+daylight (*hypothesis*, check in the dark). The second remote cycles
+0 → 1 → 2; the sniffed remote cycled 1 → 2 → 3, and the meaning of 3 is
+unclear.
 
-Value ranges: temperatures 0..5 (clamped, seen at both ends). Skalierung and
-Position are limited to the values seen in captures, 0..4 and 0..3 (display
-1..4); whether the remote allows more is unknown and deliberately not used.
+## 4. State kept by the remote
+
+| Group | Settings | Carried in |
+|---|---|---|
+| Showers (Po and Lady share them) | water temperature, Skalierung, Position | `X1 YZ` / `X2 YZ` |
+| Föhn | Skalierung, fan temperature | `04 YZ` |
+| Global | seat temperature | — |
+
+A selector button (Skalierung, Position) sends the value of the group of the
+last started program, plus/minus change it, and the next start frame carries
+it. Föhn → Skalierung sent `46 02` while the showers' Skalierung was 4 (SPI
+capture 20:38 and *(RX)*).
+
+Value ranges: temperatures 0..5, Skalierung 0..4, Position 0..4 (display
+1..5); all clamped at both ends (*(RX)*: six plus presses at 4 stayed at 4).
 
 ## 4a. Open questions
 
-* Föhn Z: always 3 so far. It might be the fan temperature, reset to 3 by
-  the remote on every Föhn start (plus right after Föhn sent `06 04`). A
-  Föhn → plus → Föhn capture would tell; until then Z = 3 is sent.
+* Licht `02` = night light: check in the dark.
 * Stärke: what level 0 means (off or strongest), and whether the toilet
   resets the level on a program start (the remote always restarts at 1).
 * What Skalierung physically controls.
-* Toggle followed by plus/minus has never been captured; that plus/minus
-  then adjust the toggled setting is inferred. Seat temperature was only
-  seen at 3.
 * Whether the reserved `RF_SETUP` data-rate combination really runs at
-  250 kbps (verify with an SDR or a second nRF24 receiver).
+  250 kbps: switch the ESP's *Empfänger Datenrate* select and see which
+  setting still receives the remote.
 * Why the toilet never ACKs (possibly ACKs disabled on the receiver side).
+* Whether the toilet transmits anything at all (channel scan with RPD).
 
-## 5. Complete code table
+## 5. Observing the remote with the ESP (receiver)
+
+With `receive: true` the ESP listens on channel 60 / `01:10:10:43:34` between
+its own transmissions and logs every frame decoded, e.g.
+`RX #55  30 04 24 28 04 ff  Föhn: Skalierung 2, Föhntemperatur 4  [trailer 04 ff]`.
+
+* Dynamic payload length needs auto-ack on the receiving pipe, so the ESP
+  **acknowledges** the remote's packets. The remote then skips its single
+  retransmission, even if the toilet missed the first packet.
+* Reception is not perfect: about 1 in 7 presses was lost in the first
+  sessions, and one frame arrived with a flipped bit (`56 03 19` instead of
+  `16 03 19`) that the 1-byte radio CRC did not catch; the frame checksum
+  did. *Hypothesis:* the ESP's own WiFi (channel 11, 2452–2472 MHz) overlaps
+  channel 60 (2460 MHz).
+
+## 6. Complete code table
 
 Generated from `toilet_re/protocol.py` (`python3 -m toilet_re codes`); the
 unit test `tests/test_protocol.py` verifies that every frame ever captured
@@ -218,8 +256,8 @@ is listed here.
 | Po-Dusche | `30 01 40 41 ff 2d` | water temp 0, Skalierung 4, Position 0 (display 1) |
 | Ladydusche | `30 32 12 44 ff 2d` | water temp 3, Skalierung 1 |
 | Ladydusche | `30 02 22 24 ff 2d` | water temp 0 |
-| Föhn | `30 04 23 27 ff 2d` | Föhn Skalierung 2, Z=3 |
-| Föhn | `30 04 43 47 ff 2d` | Föhn Skalierung 4, Z=3 |
+| Föhn | `30 04 23 27 ff 2d` | Föhn Skalierung 2, fan temp 3 |
+| Föhn | `30 04 43 47 ff 2d` | Föhn Skalierung 4, fan temp 3 |
 | Wassertemperatur (+/-, Toggle) | `30 16 00 16 ff 2d` | 0 |
 | Wassertemperatur (+/-, Toggle) | `30 16 01 17 ff 2d` | 1 |
 | Wassertemperatur (+/-, Toggle) | `30 16 02 18 ff 2d` | 2 |
@@ -241,6 +279,7 @@ is listed here.
 | Position / plus/minus | `30 36 01 37 ff 2d` | setting 3 = 1 (display 2) |
 | Position / plus/minus | `30 36 02 38 ff 2d` | setting 3 = 2 (display 3) |
 | Position / plus/minus | `30 36 03 39 ff 2d` | setting 3 = 3 (display 4) |
+| Position / plus/minus | `30 36 04 3a ff 2d` | setting 3 = 4 (display 5) |
 | Skalierung / plus/minus | `30 46 00 46 ff 2d` | setting 4 = 0 |
 | Skalierung / plus/minus | `30 46 01 47 ff 2d` | setting 4 = 1 |
 | Skalierung / plus/minus | `30 46 02 48 ff 2d` | setting 4 = 2 |
@@ -250,6 +289,9 @@ is listed here.
 | Person2 | `30 1a 01 1b ff 2d` |  |
 | Absaugung | `30 4a 01 4b ff 2d` | on |
 | Absaugung | `30 4a 00 4a ff 2d` | off |
-| Licht | `30 5a 01 5b ff 2d` | mode 1 |
-| Licht | `30 5a 02 5c ff 2d` | mode 2 |
-| Licht | `30 5a 03 5d ff 2d` | mode 3 |
+| Licht | `30 5a 00 5a ff 2d` | off |
+| Licht | `30 5a 01 5b ff 2d` | on |
+| Licht | `30 5a 02 5c ff 2d` | night light (hypothesis) |
+| Licht | `30 5a 03 5d ff 2d` | sent by the sniffed remote |
+
+Payloads are shown with the sniffed remote's ID `ff 2d`; other remotes send their own ID (section 2).

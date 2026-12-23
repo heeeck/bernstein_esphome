@@ -6,7 +6,10 @@ See ``docs/PROTOCOL.md`` for how each code was derived.
 
 Frame layout (6 bytes, sent as one nRF24 payload)::
 
-    30  FUNC  PARAM  SUM  ff  2d        SUM = (FUNC + PARAM) & 0xFF
+    30  FUNC  PARAM  SUM  ID0  ID1      SUM = (FUNC + PARAM) & 0xFF
+
+ID0/ID1 identify the remote (``ff 2d`` on the sniffed one, ``04 ff`` on a
+second one); the toilet accepts any value.
 
 Status: codes marked *hypothesis* in the docstrings are not yet confirmed.
 """
@@ -53,11 +56,13 @@ INIT_SEQUENCE: tuple[tuple[int, bytes], ...] = (
 # --------------------------------------------------------------------------
 
 HEADER = 0x30
+#: Remote ID (bytes 4..5) of the sniffed remote, used by default. The toilet
+#: does not check it: a second remote sends 04 ff, the ESP's ff 2d works too.
 TRAILER = b"\xff\x2d"
 VALUE_RANGE = range(0, 6)  #: plus/minus values are clamped to 0..5, step 1
 #: Limited to the values seen in captures; the real maximum is unknown.
 SKALIERUNG_RANGE = range(0, 5)
-POSITION_RANGE = range(0, 4)  #: on-air value, displayed as 1..4
+POSITION_RANGE = range(0, 5)  #: on-air value, displayed as 1..5
 
 
 class Function(IntEnum):
@@ -82,11 +87,13 @@ def checksum(func: int, param: int) -> int:
     return (func + param) & 0xFF
 
 
-def build_frame(func: int, param: int) -> bytes:
-    """Assemble a complete 6-byte payload including checksum and trailer."""
+def build_frame(func: int, param: int, remote_id: bytes = TRAILER) -> bytes:
+    """Assemble a complete 6-byte payload including checksum and remote ID."""
     if not (0 <= func <= 0xFF and 0 <= param <= 0xFF):
         raise ValueError("func and param must be bytes")
-    return bytes([HEADER, func, param, checksum(func, param)]) + TRAILER
+    if len(remote_id) != 2:
+        raise ValueError("remote_id must be 2 bytes")
+    return bytes([HEADER, func, param, checksum(func, param)]) + remote_id
 
 
 def _nibble(name: str, value: int) -> int:
@@ -115,13 +122,14 @@ def shower(function: Function, water_temp: int, skalierung: int = 2, position: i
 
     The frame carries the complete setup: ``FUNC = X1/X2``, ``PARAM = YZ``.
 
+    All three values are shared by both showers (the remote keeps one set).
+
     Args:
-        water_temp: water temperature 0..5 (X, setting 1), shared by both
-            showers.
-        skalierung: Skalierung value 0..4 (Y, setting 4), per shower.
-        position: nozzle position as sent on air, 0..3 (Z, setting 3), per
-            shower. The remote displays this value + 1, i.e. displayed
-            position 1 is sent as 0.
+        water_temp: water temperature 0..5 (X, setting 1).
+        skalierung: Skalierung value 0..4 (Y, setting 4).
+        position: nozzle position as sent on air, 0..4 (Z, setting 3). The
+            remote displays this value + 1, i.e. displayed position 1 is
+            sent as 0.
     """
     if function not in (Function.PO_DUSCHE, Function.LADY_DUSCHE):
         raise ValueError("function must be PO_DUSCHE or LADY_DUSCHE")
@@ -138,18 +146,17 @@ def lady_dusche(water_temp: int, skalierung: int = 2, position: int = 2) -> byte
     return shower(Function.LADY_DUSCHE, water_temp, skalierung, position)
 
 
-def foehn(skalierung: int = 2, z: int = 3) -> bytes:
+def foehn(skalierung: int = 2, fan_temp: int = 3) -> bytes:
     """Start the dryer (``FUNC = 04``, ``PARAM = YZ``).
 
     Args:
-        skalierung: Föhn's own Skalierung (Y), confirmed: Föhn → Skalierung
-            (`46 02`) → plus, plus (`46 04`) → Föhn sent `04 43`.
-        z: low nibble, always 3 so far. Not the fan temperature (it stayed
-            3 after the fan temperature was set to 0) and not a Position
-            (Föhn has none); not investigated further - always send 3.
+        skalierung: Föhn's own Skalierung 0..4 (Y), confirmed: Föhn →
+            Skalierung (`46 02`) → plus, plus (`46 04`) → Föhn sent `04 43`.
+        fan_temp: fan temperature 0..5 (Z, setting 0), confirmed: Föhn
+            `04 25` → minus `06 04` → Föhn `04 24`.
     """
-    return build_frame(Function.FOEHN,
-                       (_value(skalierung, SKALIERUNG_RANGE, "skalierung") << 4) | _nibble("z", z))
+    return build_frame(Function.FOEHN, (_value(skalierung, SKALIERUNG_RANGE, "skalierung") << 4)
+                       | _value(fan_temp, name="fan_temp"))
 
 
 def set_value(setting: int, value: int) -> bytes:
@@ -157,10 +164,11 @@ def set_value(setting: int, value: int) -> bytes:
 
     Settings: 0 = fan temperature, 1 = water temperature, 2 = seat
     temperature (global; cycled by Toggle in the order 1 → 0 → 2),
-    3 = Position, 4 = Skalierung (stored per program by the remote; the
-    selector buttons send the value of the last started program).
+    3 = Position, 4 = Skalierung (one set for both showers and a separate
+    Skalierung for Föhn; the selector buttons send the value of the last
+    started program).
     plus/minus adjust the selected one in steps of 1 (temperatures 0..5,
-    Skalierung 0..4, Position 0..3 = displayed value - 1).
+    Skalierung 0..4, Position 0..4 = displayed value - 1).
     """
     allowed = {3: POSITION_RANGE, 4: SKALIERUNG_RANGE}.get(setting, VALUE_RANGE)
     if setting not in range(5):
@@ -217,10 +225,15 @@ def absaugung(on: bool) -> bytes:
     return build_frame(Function.ABSAUGUNG, int(on))
 
 
+#: Light modes as observed on the toilet. The second remote cycles 0 → 1 → 2,
+#: the sniffed one sent 1 → 2 → 3; with 3 the light stayed on.
+LICHT_MODES = {0: "off", 1: "on", 2: "night light (hypothesis)", 3: "sent by the sniffed remote"}
+
+
 def licht(mode: int) -> bytes:
-    """Light mode 1..3 (the remote cycles 1 → 2 → 3 → 1)."""
-    if mode not in (1, 2, 3):
-        raise ValueError("mode must be 1..3")
+    """Light mode: 0 = off, 1 = on, 2 = night light (*hypothesis*), 3 = see LICHT_MODES."""
+    if mode not in LICHT_MODES:
+        raise ValueError("mode must be 0..3")
     return build_frame(Function.LICHT, mode)
 
 
@@ -249,20 +262,20 @@ KNOWN_CODES: tuple[KnownCode, ...] = (
     KnownCode("Po-Dusche", po_dusche(0, 4, 0), "water temp 0, Skalierung 4, Position 0 (display 1)"),
     KnownCode("Ladydusche", lady_dusche(3, 1, 2), "water temp 3, Skalierung 1"),
     KnownCode("Ladydusche", lady_dusche(0), "water temp 0"),
-    KnownCode("Föhn", foehn(), "Föhn Skalierung 2, Z=3"),
-    KnownCode("Föhn", foehn(4), "Föhn Skalierung 4, Z=3"),
+    KnownCode("Föhn", foehn(), "Föhn Skalierung 2, fan temp 3"),
+    KnownCode("Föhn", foehn(4), "Föhn Skalierung 4, fan temp 3"),
     *(KnownCode("Wassertemperatur (+/-, Toggle)", water_temperature(v), f"{v}") for v in VALUE_RANGE),
     *(KnownCode("Föhntemperatur (+/-, Toggle)", fan_temperature(v), f"{v}") for v in VALUE_RANGE),
     KnownCode("Sitztemperatur (+/-, Toggle)", seat_temperature(3), "3 (other values by pattern)"),
     *(KnownCode("Stärke", staerke(n), f"level {n}") for n in (1, 2, 3, 0)),
     *(KnownCode("Position / plus/minus", position(v), f"setting 3 = {v} (display {v + 1})")
-      for v in range(4)),
+      for v in POSITION_RANGE),
     *(KnownCode("Skalierung / plus/minus", skalierung(v), f"setting 4 = {v}") for v in range(5)),
     KnownCode("Person1", person(1), ""),
     KnownCode("Person2", person(2), ""),
     KnownCode("Absaugung", absaugung(True), "on"),
     KnownCode("Absaugung", absaugung(False), "off"),
-    *(KnownCode("Licht", licht(m), f"mode {m}") for m in (1, 2, 3)),
+    *(KnownCode("Licht", licht(m), LICHT_MODES[m]) for m in LICHT_MODES),
 )
 
 
@@ -299,14 +312,15 @@ class Frame:
     function: int
     parameter: int
     checksum_ok: bool
+    remote_id: bytes = TRAILER
 
     @classmethod
     def parse(cls, payload: bytes) -> "Frame | None":
-        """Parse a payload; returns None if it does not match the layout."""
-        if len(payload) != 6 or payload[0] != HEADER or payload[4:] != TRAILER:
+        """Parse a payload (any remote ID); returns None if it does not match the layout."""
+        if len(payload) != 6 or payload[0] != HEADER:
             return None
         func, param = payload[1], payload[2]
-        return cls(func, param, checksum(func, param) == payload[3])
+        return cls(func, param, checksum(func, param) == payload[3], bytes(payload[4:]))
 
 
 def identify(payload: bytes) -> str | None:

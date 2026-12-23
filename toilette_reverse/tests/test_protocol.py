@@ -47,7 +47,9 @@ class FrameBuilderTest(unittest.TestCase):
         self.assertEqual(p.identify(p.skalierung(3)), "skalierung")
         self.assertEqual(p.identify(p.person(1)), "person")
         self.assertEqual(p.identify(p.build_frame(0x77, 0x01)), "unbekannt_77")
-        self.assertIsNone(p.identify(bytes.fromhex("3031124400ff")))  # bad layout
+        self.assertIsNone(p.identify(bytes.fromhex("3131124300ff")))  # bad header
+        # Second remote: other remote ID, same commands
+        self.assertEqual(p.identify(bytes.fromhex("305a005a04ff")), "licht")
         self.assertIsNone(p.identify(bytes.fromhex("303112 44ff2d".replace(" ", ""))))  # bad sum
 
     def test_every_known_code_is_identified(self) -> None:
@@ -62,7 +64,21 @@ class FrameBuilderTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.set_value(5, 1)
         with self.assertRaises(ValueError):
-            p.licht(0)
+            p.licht(4)
+        with self.assertRaises(ValueError):
+            p.foehn(2, 6)
+
+    def test_second_remote_frames(self) -> None:
+        """Frames received from the second remote (remote ID 04 ff)."""
+        rid = b"\x04\xff"
+        cases = {
+            p.build_frame(0x04, 0x24, rid): "30 04 24 28 04 ff",  # Föhn, fan temp 4
+            p.build_frame(0x41, 0x43, rid): "30 41 43 84 04 ff",  # Po: water 4, Skal 4, Pos 3
+        }
+        for frame, expected in cases.items():
+            self.assertEqual(frame.hex(" "), expected)
+        self.assertEqual(p.foehn(2, 4)[:4], bytes.fromhex("30042428"))
+        self.assertEqual(p.po_dusche(4, 4, 3)[:4], bytes.fromhex("30414384"))
 
 
 @unittest.skipUnless(CAPTURES.is_dir(), "no captures directory")

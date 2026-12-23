@@ -91,16 +91,25 @@ remote's state model (the link is open loop):
 
 | Entity | Frame |
 |---|---|
-| Buttons Po-Dusche / Ladydusche / Föhn | start frame with the stored settings (`X1 YZ`, `X2 YZ`, `04 Y3`) |
+| Buttons Po-Dusche / Ladydusche / Föhn | start frame with the stored settings (`X1 YZ`, `X2 YZ`, `04 YZ`) |
 | Button Stop | `00 00` |
-| Numbers Skalierung (0..4) and Position (1..4) per program; Wasser-, Föhn-, Sitztemperatur (0..5, global) | stored (restored after reboot); sent as `T6 VV` at once if the setting belongs to the running program or is global, like plus/minus |
-| Selects Stärke (0..3), Licht (1..3) | `15 0N`, `5a 0M` |
+| Numbers Wassertemperatur (0..5), Dusche Skalierung (0..4), Dusche Position (1..5) — shared by both showers; Föhn Skalierung (0..4), Föhntemperatur (0..5), Sitztemperatur (0..5) | stored (restored after reboot); sent as `T6 VV` at once if the setting belongs to the running program or is a temperature, like plus/minus |
+| Selects Stärke (0..3), Licht (Aus / An / Nachtlicht) | `15 0N`, `5a 00/01/02` |
 | Switch Absaugung | `4a 01/00` |
 | HA action `esphome.toilette_send_raw(function, parameter)` | any frame, for experiments |
+| Text sensors Fernbedienung Frame / Befehl (diagnostic) | last frame received from the original remote (`receive: true`) |
+| Select Empfänger Datenrate (config) | RF_SETUP of the receiver, for the data-rate test |
 
 Position is shown 1-based as on the remote's display and sent 0-based.
 Person 1/2 (`1a 00/01`) is deliberately not implemented; user profiles are
 handled in Home Assistant (or via `send_raw`).
+
+With `receive: true` the module listens between transmissions and logs every
+frame of the original remote, decoded (see docs/PROTOCOL.md section 5):
+
+```bash
+../.venv/bin/esphome logs toilette.yaml --device OTA | grep "RX #"
+```
 To compare the ESP's SPI traffic bit by bit with the original remote, set
 `data_rate: 200kHz`, attach the RTB2004 probes to the ESP's module and use
 `python3 -m toilet_re capture` / `decode -v -c` as usual.
