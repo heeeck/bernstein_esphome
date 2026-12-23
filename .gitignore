@@ -1,3 +1,6 @@
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# npm dependencies (restore with npm install)
+node_modules/
